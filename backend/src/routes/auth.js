@@ -8,6 +8,7 @@ const router = express.Router();
 
 // Register
 router.post('/register', async (req, res) => {
+  let client;
   try {
     const { email, password, name } = req.body;
 
@@ -15,9 +16,13 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ message: 'All fields are required' });
     }
 
+    client = await pool.connect();
+
     // Check if user exists
-    const existingUser = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    const existingUser = await client.query('SELECT id FROM users WHERE email = $1', [email]);
+    
     if (existingUser.rows.length > 0) {
+      client.release();
       return res.status(400).json({ message: 'User with this email already exists' });
     }
 
@@ -25,7 +30,7 @@ router.post('/register', async (req, res) => {
     const passwordHash = await bcrypt.hash(password, 10);
 
     // Create user
-    const result = await pool.query(
+    const result = await client.query(
       'INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3) RETURNING id, email, name',
       [email, passwordHash, name]
     );
@@ -33,10 +38,10 @@ router.post('/register', async (req, res) => {
     const user = result.rows[0];
 
     // Create gamification record
-    await pool.query(
+    await client.query(
       'INSERT INTO user_gamification (user_id) VALUES ($1)',
       [user.id]
-    );
+    ).catch(err => console.error('Gamification insert error (non-fatal):', err));
 
     // Generate token
     const token = jwt.sign(
@@ -45,13 +50,15 @@ router.post('/register', async (req, res) => {
       { expiresIn: process.env.JWT_EXPIRE || '7d' }
     );
 
+    client.release();
     res.status(201).json({
       user: { id: user.id, email: user.email, name: user.name },
       token,
     });
   } catch (error) {
+    if (client) client.release();
     console.error('Register error:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: error.message || 'Server error' });
   }
 });
 
@@ -66,6 +73,7 @@ router.post('/login', async (req, res) => {
 
     // Find user
     const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+    
     if (result.rows.length === 0) {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
@@ -91,7 +99,7 @@ router.post('/login', async (req, res) => {
     });
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: error.message || 'Server error' });
   }
 });
 

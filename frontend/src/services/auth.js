@@ -34,7 +34,7 @@ export const login = async (email, password) => {
 
   const response = await apiRequest('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: { email, password },
   })
   
   return response
@@ -62,7 +62,7 @@ export const register = async (email, password, name) => {
 
   const response = await apiRequest('/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ email, password, name }),
+    body: { email, password, name },
   })
   
   return response
@@ -76,7 +76,7 @@ export const forgotPassword = async (email) => {
 
   const response = await apiRequest('/auth/forgot-password', {
     method: 'POST',
-    body: JSON.stringify({ email }),
+    body: { email },
   })
   
   return { success: true, ...response }

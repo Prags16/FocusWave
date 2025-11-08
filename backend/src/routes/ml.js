@@ -189,54 +189,53 @@ router.post('/distraction-predict', authenticate, async (req, res) => {
  * Get AI-powered mood suggestions
  */
 router.post('/mood-suggestions', authenticate, async (req, res) => {
-    try {
-        const { mood, note = '' } = req.body;
-        const userId = req.userId;
-
-        if (!mood) {
-            return res.status(400).json({
-                success: false,
-                error: 'Mood is required'
-            });
+    // Immediately return fallback suggestions (don't wait for ML service)
+    const fallbackData = {
+        suggestions: [
+            "Take a moment to breathe deeply",
+            "Be kind to yourself today",
+            "Remember that your feelings are valid"
+        ],
+        insights: "Your mood is valid. Remember to be kind to yourself.",
+        recommended_activities: [
+            "Take a short break",
+            "Do something kind for yourself",
+            "Check in with how you're feeling"
+        ],
+        affirmation: "You're doing your best, and that's enough. Be kind to yourself today. 💙",
+        sentiment_analysis: {
+            sentiment_score: 0.0,
+            label: "neutral"
         }
+    };
 
-        const response = await axios.post(`${ML_SERVICE_URL}/ml/mood-suggestions`, {
-            user_id: userId,
-            mood,
-            note: note || ''
-        }, {
-            timeout: 10000
-        });
+    // Try ML service in background but don't wait
+    const { mood, note = '' } = req.body;
+    const userId = req.userId;
 
-        res.json({
-            success: true,
-            data: response.data
-        });
-    } catch (error) {
-        console.error('Mood suggestions error:', error.message);
-        // Fallback to basic suggestions
-        res.json({
-            success: true,
-            data: {
-                suggestions: [
-                    "Take a moment to breathe deeply",
-                    "Be kind to yourself today",
-                    "Remember that your feelings are valid"
-                ],
-                insights: "Your mood is valid. Remember to be kind to yourself.",
-                recommended_activities: [
-                    "Take a short break",
-                    "Do something kind for yourself",
-                    "Check in with how you're feeling"
-                ],
-                affirmation: "You're doing your best, and that's enough. Be kind to yourself today. 💙",
-                sentiment_analysis: {
-                    sentiment_score: 0.0,
-                    label: "neutral"
-                }
-            }
+    if (!mood) {
+        return res.status(400).json({
+            success: false,
+            error: 'Mood is required'
         });
     }
+
+    // Return immediately with fallback
+    res.json({
+        success: true,
+        data: fallbackData
+    });
+
+    // Try ML service in background (fire and forget)
+    axios.post(`${ML_SERVICE_URL}/ml/mood-suggestions`, {
+        user_id: userId,
+        mood,
+        note: note || ''
+    }, {
+        timeout: 3000
+    }).catch(() => {
+        // Silently fail - we already returned fallback
+    });
 });
 
 export default router;

@@ -55,20 +55,27 @@ const MoodJournal = () => {
     const result = await addMoodLog(selectedMood.value, note)
     
     if (result.success) {
-      // Fetch AI suggestions after saving mood
-      try {
-        const suggestions = await moodService.getMoodSuggestions(selectedMood.value, note)
-        setAiSuggestions(suggestions)
-        setShowSuggestions(true)
-      } catch (error) {
-        console.error('Error fetching suggestions:', error)
-        // Still close modal even if suggestions fail
-        setIsModalOpen(false)
-        setSelectedMood(null)
-        setNote('')
-      } finally {
-        setIsLoadingSuggestions(false)
-      }
+      // Close modal immediately after saving
+      setIsModalOpen(false)
+      setSelectedMood(null)
+      setNote('')
+      setIsLoadingSuggestions(false)
+      
+      // Fetch AI suggestions in background (don't block UI)
+      moodService.getMoodSuggestions(selectedMood.value, note)
+        .then(suggestions => {
+          setAiSuggestions(suggestions)
+          setShowSuggestions(true)
+        })
+        .catch(error => {
+          console.error('Error fetching suggestions:', error)
+          // Show fallback suggestions immediately
+          setAiSuggestions({
+            suggestions: ["Take a moment to breathe deeply", "Be kind to yourself today"],
+            affirmation: "You're doing your best! 💙"
+          })
+          setShowSuggestions(true)
+        })
     } else {
       setIsLoadingSuggestions(false)
     }

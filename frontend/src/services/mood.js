@@ -51,10 +51,10 @@ export const createMoodLog = async ({ mood, note }) => {
     console.log('😊 Creating mood log via API:', mood)
     const response = await apiRequest('/mood', {
       method: 'POST',
-      body: JSON.stringify({
+      body: {
         mood,
         note: note || '',
-      }),
+      },
     })
     console.log('✅ Mood log created via API:', response.id)
     // Transform backend response to match frontend format
@@ -135,10 +135,10 @@ export const getMoodSuggestions = async (mood, note = '') => {
     console.log('🤖 Fetching AI mood suggestions:', mood)
     const response = await apiRequest('/ml/mood-suggestions', {
       method: 'POST',
-      body: JSON.stringify({
+      body: {
         mood,
         note: note || '',
-      }),
+      },
     })
     console.log('✅ Mood suggestions fetched:', response.data)
     return response.data
